@@ -1,0 +1,108 @@
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: fraudlens-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - fraudlens-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: fraudlens-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - fraudlens-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: fraudlens-mysql
+    environment:
+      MYSQL_DATABASE: fraudlens
+      MYSQL_USER: fraudlens
+      MYSQL_PASSWORD: fraudlens123
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./sql/02_seed_data.sql:/docker-entrypoint-initdb.d/02_seed_data.sql
+      - ./sql/03_views.sql:/docker-entrypoint-initdb.d/03_views.sql
+      - ./sql/04_procedures.sql:/docker-entrypoint-initdb.d/04_procedures.sql
+    networks:
+      - fraudlens-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: fraudlens-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - fraudlens-network
+
+  fraudlens-app:
+    build: .
+    container_name: fraudlens-backend
+    depends_on:
+      - mysql
+      - kafka
+    environment:
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_USER=fraudlens
+      - MYSQL_PASSWORD=fraudlens123
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - SIMULATION_ENABLED=true
+    ports:
+      - "8095:8080"
+    networks:
+      - fraudlens-network
+
+  superset:
+    build:
+      context: ./superset
+      dockerfile: Dockerfile
+    container_name: fraudlens-superset
+    depends_on:
+      - mysql
+      - redis
+    environment:
+      - SUPERSET_SECRET_KEY=yoursecretkey12345
+    ports:
+      - "8089:8088"
+    dns:
+      - 8.8.8.8
+    volumes:
+      - superset-home:/app/superset_home
+    entrypoint: >
+      /bin/sh -c "
+      superset fab create-admin --username admin --firstname Superset --lastname Admin --email admin@fraudlens.io --password admin && 
+      superset db upgrade && 
+      superset init && 
+      gunicorn -w 4 --timeout 120 -b 0.0.0.0:8088 --limit-request-line 0 --limit-request-field_size 0 'superset.app:create_app()'
+      "
+    networks:
+      - fraudlens-network
+
+volumes:
+  mysql-data:
+  superset-home:
+
+networks:
+  fraudlens-network:
+    driver: bridge

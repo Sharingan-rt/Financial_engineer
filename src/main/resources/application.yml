@@ -1,0 +1,117 @@
+# ============================================================================
+# FraudLens – Application Configuration
+# ============================================================================
+
+spring:
+  application:
+    name: fraudlens
+
+  # --- Database ---
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/fraudlens?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&createDatabaseIfNotExist=true
+    username: ${MYSQL_USER:fraudlens}
+    password: ${MYSQL_PASSWORD:fraudlens123}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 30000
+      connection-timeout: 20000
+      max-lifetime: 1800000
+
+  # --- JPA / Hibernate ---
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+  # --- Kafka ---
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+    consumer:
+      group-id: fraudlens-consumer-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.fraudlens.*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: "com.fraudlens.dto.response.TransactionResponse"
+
+  # --- Jackson ---
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Kolkata
+
+# --- Server ---
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+# --- Actuator ---
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+# --- OpenAPI ---
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+
+# --- FraudLens Custom ---
+fraudlens:
+  simulation:
+    enabled: ${SIMULATION_ENABLED:true}
+    interval-ms: 3000
+    batch-size-min: 1
+    batch-size-max: 5
+    fraud-injection-rate: 0.03
+    failure-rate: 0.05
+  fraud-detection:
+    high-value-threshold: 50000
+    midnight-start-hour: 0
+    midnight-end-hour: 5
+    location-switch-window-minutes: 30
+    velocity-window-minutes: 60
+    velocity-threshold: 15
+    excessive-withdrawal-limit: 200000
+    score-threshold-low: 15
+    score-threshold-medium: 30
+    score-threshold-high: 60
+  kafka:
+    transaction-topic: fraudlens.transactions
+    fraud-alert-topic: fraudlens.fraud-alerts
+
+# --- Logging ---
+logging:
+  level:
+    com.fraudlens: INFO
+    org.springframework.kafka: WARN
+    org.hibernate.SQL: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
