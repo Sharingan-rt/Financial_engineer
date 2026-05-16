@@ -27,7 +27,7 @@ This system models a high-throughput banking environment where transactions are 
 
 ## GitHub Profile
 
-![GitHub Profile](image(205).png)
+![GitHub Profile](assets/Github.png)
 
 ---
 
