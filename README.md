@@ -25,11 +25,6 @@ This system models a high-throughput banking environment where transactions are 
 
 ---
 
-## GitHub Profile
-
-![GitHub Profile](assets/Github.png)
-
----
 
 ## 🛠 Tech Stack
 - **Backend:** Java 21, Spring Boot 3, Spring Data JPA, Spring Kafka
@@ -171,6 +166,12 @@ This is my another GitHub account because my original GitHub account got flagged
 
 Original GitHub:
 https://github.com/MISTERXYMISTER
+
+---
+
+## GitHub Profile
+
+![GitHub Profile](assets/Github.png)
 
 ---
 
